@@ -138,7 +138,15 @@ function resolveSource(source, vars) {
         const ref = vars[source.step];
         if (!ref) throw planError('missing_media', `step ${source.step} produced nothing`);
         if (Buffer.isBuffer(ref.buffer)) {
-            return { buffer: ref.buffer, kind: ref.kind || 'image', mimetype: ref.mimetype, caption: ref.caption };
+            return {
+                buffer: ref.buffer,
+                kind: ref.kind || 'image',
+                mimetype: ref.mimetype,
+                caption: ref.caption,
+                audio: ref.audio,
+                seconds: ref.seconds,
+                waveform: ref.waveform,
+            };
         }
         if (ref.url) return { url: ref.url, kind: ref.kind || 'image' };
         throw planError('missing_media', `step ${source.step} has no media`);
@@ -540,6 +548,34 @@ const handlers = {
         }
 
         const data = source.buffer || { url: source.url };
+        if (kind === 'stickerAudio') {
+            if (!Buffer.isBuffer(source.buffer)) throw planError('missing_media', 'sound stickers need a buffer source');
+            const target = args.to ? normalizeJid(args.to) || args.to : null;
+            if (Buffer.isBuffer(source.audio) && source.audio.length) {
+                const { sendAudioSticker } = require('./audio-sticker');
+                await sendAudioSticker(
+                    ctx.sock,
+                    target && target !== ctx.chat ? target : ctx.chat,
+                    {
+                        sticker: source.buffer,
+                        audio: source.audio,
+                        seconds: source.seconds,
+                        waveform: source.waveform,
+                    },
+                    { quoted: brand.fakeQuote() }
+                );
+                logger.outgoing({ chat: target || ctx.chat, kind, preview: '[audio sticker]', ms: 0 });
+            } else {
+                // Silent clip: a plain animated sticker is still better than nothing.
+                await ctx.sock.sendMessage(
+                    target && target !== ctx.chat ? target : ctx.chat,
+                    { sticker: source.buffer },
+                    { quoted: brand.fakeQuote() }
+                );
+                logger.outgoing({ chat: target || ctx.chat, kind: 'sticker', preview: '[sticker]', ms: 0 });
+            }
+            return { ok: true };
+        }
         const payload = mediaPayload(kind, data, args, source.caption);
         if (payload.caption) payload.caption = brand.withFooter(payload.caption);
         if (args.channel) payload.contextInfo = { ...(payload.contextInfo || {}), ...brand.channelContext(args.channel) };
@@ -589,6 +625,17 @@ const handlers = {
         if (target === 'image') return { buffer: await mediaTools.toImage(ref.buffer), kind: 'image', mimetype: 'image/png' };
         if (target === 'audio') return { buffer: await mediaTools.toMp3(ref.buffer), kind: 'audio', mimetype: 'audio/mpeg' };
         if (target === 'sticker') return { buffer: await mediaTools.toSticker(ref.buffer), kind: 'sticker', mimetype: 'image/webp' };
+        if (target === 'stickerAudio') {
+            const sound = await mediaTools.toAudioSticker(ref.buffer);
+            return {
+                buffer: sound.sticker,
+                kind: 'stickerAudio',
+                mimetype: 'image/webp',
+                audio: sound.audio,
+                seconds: sound.seconds,
+                waveform: sound.waveform,
+            };
+        }
         if (target === 'tempo') {
             const rate = Math.min(2, Math.max(0.5, Number(args.rate) || 1));
             return { buffer: await mediaTools.changeTempo(ref.buffer, rate), kind: 'audio', mimetype: 'audio/mpeg' };

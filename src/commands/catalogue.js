@@ -50,6 +50,7 @@ const COMMANDS = [
     { name: 'apk', description: 'Search Google Play for apps', category: 'downloader', aliases: ['playstore', 'appsearch'] },
     { name: 'tosticker', description: 'Convert replied media to a sticker', category: 'media', aliases: ['sticker', 's'] },
     { name: 'toimg', description: 'Convert a replied sticker to an image', category: 'media', aliases: ['toimage', 'unsticker'] },
+    { name: 'audiosticker', description: 'Convert a replied video into a sound sticker', category: 'media', aliases: ['asticker', 'soundsticker'] },
     { name: 'advise', description: 'Random life advice', aliases: ['advice'] },
     { name: 'technews', description: 'Latest technology news with pictures', aliases: ['tech', 'tnews'] },
     { name: 'trending', description: 'Worldwide trending and breaking news with pictures', aliases: ['worldnews', 'breaking'] },
